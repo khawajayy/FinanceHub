@@ -87,7 +87,7 @@ export default function ExpenseTransactions() {
                         const b = bucketOf(t.bucket);
                         const isSeparate = !countsInExpenses(t, separate);
                         return (
-                          <motion.div key={t.id} layout exit={{ opacity: 0, x: -20, height: 0 }} className="group flex items-center gap-3 px-5 py-3 transition hover:bg-line/[.03]">
+                          <motion.div key={t.id} exit={{ opacity: 0, x: -20, height: 0 }} className="group flex items-center gap-3 px-5 py-3 transition-colors hover:bg-line/[.03]">
                             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-lg" style={{ background: isIn ? "rgb(var(--pos) / .12)" : `${categoryColor(t.category, categories)}22` }}>
                               {isIn ? "💰" : categoryEmoji(t.category, categories)}
                             </span>

@@ -86,8 +86,8 @@ export default function PowerDashboard() {
               sub={readings.length ? "Usage appears once you've logged at least two readings." : "Log today's meter reading below, then another in a day or two to see usage, projections and your bill."} /></Card>
           ) : (
             <Card className="p-6" delay={0}>
-              <div className="pointer-events-none absolute -left-16 -top-24 h-72 w-72 rounded-full bg-amber/20 blur-3xl" />
-              <div className="pointer-events-none absolute -bottom-28 right-0 h-72 w-72 rounded-full bg-cyan/20 blur-3xl" />
+              <div className="pointer-events-none absolute -left-16 -top-24 h-72 w-72 rounded-full orb text-amber/20" />
+              <div className="pointer-events-none absolute -bottom-28 right-0 h-72 w-72 rounded-full orb text-cyan/20" />
               <div className="relative flex flex-wrap items-center gap-8">
                 <Ring progress={(st.daysElapsed / st.daysInCycle) * 100} size={180} stroke={12}>
                   <div>

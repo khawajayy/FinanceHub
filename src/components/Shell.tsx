@@ -269,8 +269,9 @@ export function Shell() {
         {(location.pathname.startsWith("/tasks") || location.pathname.startsWith("/goals")) && <SectionTabs group="Overview" />}
         <AnimatePresence mode="wait">
           <motion.div key={location.pathname}
-            initial={{ opacity: 0, y: 10, filter: "blur(4px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={{ opacity: 0, y: -6, filter: "blur(4px)" }}
-            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}>
+            // No blur (it rasterises the whole page every frame) and a short exit, since the next page waits for it.
+            initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0, transition: { duration: 0.22, ease: [0.22, 1, 0.36, 1] } }}
+            exit={{ opacity: 0, transition: { duration: 0.1 } }}>
             {outlet}
           </motion.div>
         </AnimatePresence>

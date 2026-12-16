@@ -7,12 +7,21 @@ import { useUi } from "@/stores/ui";
 /* ---------- Card with cursor spotlight ---------- */
 export function Card({ children, className, delay = 0, style, as = "div" }: { children: ReactNode; className?: string; delay?: number; style?: CSSProperties; as?: "div" | "section" }) {
   const ref = useRef<HTMLDivElement>(null);
+  const frame = useRef(0);
+  const pointer = useRef({ x: 0, y: 0 });
+  // Mouse events fire far more often than frames; read layout and repaint the spotlight at most once per frame.
   const onMove = (e: MouseEvent) => {
-    const el = ref.current; if (!el) return;
-    const r = el.getBoundingClientRect();
-    el.style.setProperty("--mx", `${e.clientX - r.left}px`);
-    el.style.setProperty("--my", `${e.clientY - r.top}px`);
+    pointer.current = { x: e.clientX, y: e.clientY };
+    if (frame.current) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0;
+      const el = ref.current; if (!el) return;
+      const r = el.getBoundingClientRect();
+      el.style.setProperty("--mx", `${pointer.current.x - r.left}px`);
+      el.style.setProperty("--my", `${pointer.current.y - r.top}px`);
+    });
   };
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
   const Comp = as === "section" ? motion.section : motion.div;
   return (
     <Comp
@@ -45,15 +54,20 @@ export function CardHeader({ title, icon, right, sub }: { title: ReactNode; icon
 /* ---------- Animated number (spring count-up) ---------- */
 export function AnimatedNumber({ value, format, className }: { value: number; format: (n: number) => string; className?: string }) {
   const reduce = useReducedMotion();
-  const [display, setDisplay] = useState(value);
+  const el = useRef<HTMLSpanElement>(null);
   const prev = useRef(value);
+  const fmt = useRef(format);
+  fmt.current = format;
+  // Writes the text straight to the DOM while counting, instead of re-rendering React every frame.
   useEffect(() => {
-    if (reduce || !Number.isFinite(value)) { setDisplay(value); prev.current = value; return; }
-    const c = animate(prev.current, value, { duration: 0.9, ease: [0.22, 1, 0.36, 1], onUpdate: setDisplay });
+    // Update React's own text node (not textContent, which would replace it) so later renders still reach the screen.
+    const show = (n: number) => { const node = el.current?.firstChild; if (node) node.nodeValue = fmt.current(n); };
+    if (reduce || !Number.isFinite(value)) { show(value); prev.current = value; return; }
+    const c = animate(prev.current, value, { duration: 0.9, ease: [0.22, 1, 0.36, 1], onUpdate: show });
     prev.current = value;
     return () => c.stop();
   }, [value, reduce]);
-  return <span className={cx("num", className)}>{format(display)}</span>;
+  return <span ref={el} className={cx("num", className)}>{format(prev.current)}</span>;
 }
 
 /* ---------- Stat tile ---------- */
@@ -63,8 +77,9 @@ export function Stat({ label, value, format, tone, sub, icon, delay, extra, glow
 }) {
   return (
     <Card delay={delay} className="p-5">
-      {glow && <div className={cx("pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full blur-3xl opacity-40",
-        glow === "cyan" && "bg-cyan", glow === "violet" && "bg-violet", glow === "pos" && "bg-pos", glow === "neg" && "bg-neg")} />}
+      {/* A soft gradient instead of a blurred circle: same look, no filter to rasterise. */}
+      {glow && <div className="pointer-events-none absolute -right-20 -top-20 h-48 w-48 rounded-full opacity-40"
+        style={{ background: `radial-gradient(closest-side, rgb(var(--${glow})), transparent)` }} />}
       <div className="flex items-center gap-2">
         {icon && <span className="text-muted">{icon}</span>}
         <span className="label">{label}</span>

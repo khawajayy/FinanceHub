@@ -25,7 +25,7 @@ function GoalCard({ g, i }: { g: Goal; i: number }) {
     <motion.button layout initial={{ opacity: 0, y: 14, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ delay: Math.min(i * 0.05, 0.4), ease: [0.22, 1, 0.36, 1] }}
       whileHover={{ y: -3 }} onClick={() => openGoal(g.id)}
       className={cx("card group flex flex-col p-5 text-left", g.status !== "active" && "opacity-70")}>
-      <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full opacity-25 blur-3xl transition-opacity group-hover:opacity-40" style={{ background: a.color }} />
+      <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full opacity-25 orb transition-opacity group-hover:opacity-40" style={{ color: a.color }} />
       <div className="relative flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 text-[11px] font-semibold" style={{ color: a.color }}>{a.emoji} {a.label}</div>
@@ -87,13 +87,13 @@ export default function Goals() {
           <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
             <div className="grid grid-cols-2 gap-3 sm:gap-4">
               {[
-                { k: "Active goals", v: st.active, icon: <Target size={15} />, c: "", glow: "bg-cyan" },
-                { k: "On track", v: st.onTrack, icon: <TrendingUp size={15} />, c: "pos", glow: "bg-pos" },
-                { k: "Need attention", v: st.atRisk, icon: <AlertTriangle size={15} />, c: st.atRisk ? "text-amber" : "", glow: "bg-amber" },
-                { k: `Achieved in ${ctx.today.slice(0, 4)}`, v: st.doneThisYear, icon: <Trophy size={15} />, c: "text-violet", glow: "bg-violet" },
+                { k: "Active goals", v: st.active, icon: <Target size={15} />, c: "", glow: "text-cyan" },
+                { k: "On track", v: st.onTrack, icon: <TrendingUp size={15} />, c: "pos", glow: "text-pos" },
+                { k: "Need attention", v: st.atRisk, icon: <AlertTriangle size={15} />, c: st.atRisk ? "text-amber" : "", glow: "text-amber" },
+                { k: `Achieved in ${ctx.today.slice(0, 4)}`, v: st.doneThisYear, icon: <Trophy size={15} />, c: "text-violet", glow: "text-violet" },
               ].map((x, i) => (
                 <Card key={x.k} className="p-5" delay={i * 0.05}>
-                  <div className={cx("pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full opacity-30 blur-3xl", x.glow)} />
+                  <div className={cx("pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full opacity-30 orb", x.glow)} />
                   <div className="flex items-center gap-2 text-muted">{x.icon}<span className="label">{x.k}</span></div>
                   <AnimatedNumber value={x.v} format={(n) => String(Math.round(n))} className={cx("mt-2 block text-4xl font-semibold", x.c)} />
                 </Card>

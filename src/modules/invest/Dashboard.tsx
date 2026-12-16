@@ -79,8 +79,8 @@ export default function InvestDashboard() {
           action={<button className="btn btn-primary" onClick={() => openInvest(null, { type: "DEPOSIT" })}><Plus size={15} /> Add deposit</button>} /></Card>
       )}
       <Card className="mb-4 p-6" delay={0}>
-        <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-violet/30 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-28 left-10 h-64 w-64 rounded-full bg-cyan/20 blur-3xl" />
+        <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full orb text-violet/30" />
+        <div className="pointer-events-none absolute -bottom-28 left-10 h-64 w-64 rounded-full orb text-cyan/20" />
         <div className="relative grid gap-6 md:grid-cols-2">
           <div>
             <div className="label">{all ? "Total return vs original capital" : `Return · ${R.label}`}</div>

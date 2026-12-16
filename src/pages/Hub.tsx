@@ -25,7 +25,11 @@ export default function Hub() {
   const accounts = useExpenses((s) => s.accounts);
   const cats = useExpenses((s) => s.categories);
   const inv = useInvest();
-  const { openExpense, openInvest, setPf, setMonth } = useActions();
+  // Select the (stable) functions one by one: taking the whole store re-rendered the Hub whenever any modal opened.
+  const openExpense = useActions((s) => s.openExpense);
+  const openInvest = useActions((s) => s.openInvest);
+  const setPf = useActions((s) => s.setPf);
+  const setMonth = useActions((s) => s.setMonth);
   const p = usePortfolio();
   const rate = pkrRate(inv);
   const nw = accountTotals(accounts);
@@ -69,8 +73,8 @@ export default function Hub() {
   return (
     <div className="space-y-4">
       <Card className="p-6 sm:p-8">
-        <div className="pointer-events-none absolute -left-24 -top-32 h-80 w-80 rounded-full bg-cyan/25 blur-3xl" />
-        <div className="pointer-events-none absolute -right-16 -bottom-40 h-96 w-96 rounded-full bg-violet/25 blur-3xl" />
+        <div className="pointer-events-none absolute -left-24 -top-32 h-80 w-80 rounded-full orb text-cyan/25" />
+        <div className="pointer-events-none absolute -right-16 -bottom-40 h-96 w-96 rounded-full orb text-violet/25" />
         <div className="relative flex flex-wrap items-end gap-6">
           <div>
             <div className="label flex items-center gap-2"><Sparkles size={13} className="text-cyan" /> Total net worth</div>
