@@ -37,7 +37,8 @@ function Reveal({ text, className, delay = 0 }: { text: string; className?: stri
     <span className={className} aria-label={text}>
       {words.map((w, i) => (
         <motion.span key={`${w}-${i}`} aria-hidden className="inline-block whitespace-pre"
-          initial={reduce ? false : { opacity: 0, y: 10, filter: "blur(8px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+          // transitionEnd drops the filter once revealed; a leftover blur(0px) still costs a separate layer per word.
+          initial={reduce ? false : { opacity: 0, y: 10, filter: "blur(8px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)", transitionEnd: { filter: "none" } }}
           transition={{ duration: 0.5, delay: delay + i * 0.045, ease: [0.22, 1, 0.36, 1] }}>
           {w}{i < words.length - 1 ? " " : ""}
         </motion.span>
@@ -86,11 +87,12 @@ export function DailyLesson() {
       {/* rotating gradient border */}
       <motion.div className="absolute -inset-[150%]" style={{ background: `conic-gradient(from 0deg, ${c1}, transparent 25%, ${c2} 50%, transparent 75%, ${c1})` }}
         animate={reduce ? undefined : { rotate: 360 }} transition={{ duration: 14, repeat: Infinity, ease: "linear" }} />
-      <div className="glass-strong relative overflow-hidden rounded-[calc(1.4rem-1px)] !bg-bg/85">
-        {/* ambient orbs */}
-        <motion.div className="pointer-events-none absolute -left-16 -top-20 h-64 w-64 rounded-full blur-3xl" style={{ background: c1, opacity: 0.22 }}
+      {/* Plain panel, no backdrop blur: the border gradient turns underneath it, so a blur here was redone every frame. */}
+      <div className="glass relative overflow-hidden rounded-[calc(1.4rem-1px)] !bg-bg/85">
+        {/* ambient orbs: gradients, not blurred circles, so drifting them is a cheap transform */}
+        <motion.div className="orb pointer-events-none absolute -left-16 -top-20 h-64 w-64 rounded-full" style={{ color: c1, opacity: 0.22, scale: 1.5 }}
           animate={reduce ? undefined : { x: [0, 40, 0], y: [0, 20, 0] }} transition={{ duration: 12, repeat: Infinity, ease: "easeInOut" }} />
-        <motion.div className="pointer-events-none absolute -bottom-24 right-0 h-72 w-72 rounded-full blur-3xl" style={{ background: c2, opacity: 0.2 }}
+        <motion.div className="orb pointer-events-none absolute -bottom-24 right-0 h-72 w-72 rounded-full" style={{ color: c2, opacity: 0.2, scale: 1.5 }}
           animate={reduce ? undefined : { x: [0, -30, 0], y: [0, -25, 0] }} transition={{ duration: 15, repeat: Infinity, ease: "easeInOut" }} />
 
         <div className="relative p-6 sm:p-7">

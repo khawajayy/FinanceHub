@@ -39,8 +39,8 @@ export default function Garage() {
       <PageTitle title="Garage" sub="Fuel average, mileage, maintenance and running costs" right={<VehicleSwitcher />} />
       <div className="space-y-4">
         <Card className="p-6" key={v.id}>
-          <div className="pointer-events-none absolute -left-20 -top-24 h-72 w-72 rounded-full bg-cyan/20 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-28 right-0 h-72 w-72 rounded-full bg-violet/20 blur-3xl" />
+          <div className="pointer-events-none absolute -left-20 -top-24 h-72 w-72 rounded-full orb text-cyan/20" />
+          <div className="pointer-events-none absolute -bottom-28 right-0 h-72 w-72 rounded-full orb text-violet/20" />
           <div className="relative grid items-center gap-6 md:grid-cols-[230px_1fr]">
             <Gauge value={stats.avgKmpl} max={gaugeMax} label="km/l average" sub={stats.avgKmpl == null ? "needs two full tanks" : stats.lastKmpl != null ? `last tank ${stats.lastKmpl.toFixed(1)}` : undefined} />
             <div className="min-w-0">

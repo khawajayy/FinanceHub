@@ -276,7 +276,7 @@ export default function Tasks() {
 
           <div className="space-y-4 xl:sticky xl:top-4 xl:h-fit">
             <Card className="p-6" delay={0.05}>
-              <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-violet/25 blur-3xl" />
+              <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full orb text-violet/25" />
               <div className="relative flex flex-col items-center">
                 <Ring progress={(st.todayProgress ?? (st.doneToday ? 1 : 0)) * 100} reached={st.todayProgress === 1} size={170}>
                   <div>
