@@ -219,3 +219,118 @@ export function demoLedger() {
     updatedAt: Date.now(),
   };
 }
+
+export function demoNotes(): import("@/engine/notes-engine").Note[] {
+  const H = 3600000;
+  const ago = (h: number) => Date.now() - h * H;
+  return [
+    {
+      id: "n1",
+      title: "Second-Brain Workflow Inside Nexus",
+      content:
+        "Capture fleeting thoughts with zero friction, attach linked ideas as tactile sparks, and forge any note + ideas into a structured AI prompt whenever ready.\n\n- Keep random thoughts lightweight until auto-organization runs.\n- Preserve nuance when converting notes into prompts.",
+      kind: "note",
+      accent: "cyan",
+      pinned: true,
+      tags: ["product", "workflow"],
+      ideas: [
+        {
+          id: "idea_1",
+          text: "Run an automatic evening clustering pass that groups stray thoughts by theme",
+          stage: "ready",
+          starred: true,
+          createdAt: ago(5),
+        },
+        {
+          id: "idea_2",
+          text: "Cherry-pick which linked ideas get woven into a generated prompt",
+          stage: "exploring",
+          starred: false,
+          createdAt: ago(3),
+        },
+      ],
+      prompts: [
+        {
+          id: "prm_1",
+          title: "Workflow UX Critique",
+          framework: "creative-brief",
+          role: "Principal Product Designer",
+          tone: "Sharp and practical",
+          outputFormat: "Structured Markdown brief",
+          constraints: "Prioritize low cognitive load and fluid micro-interactions.",
+          includedIdeaIds: ["idea_1"],
+          generatedPrompt:
+            "# Role\nAct as a Principal Product Designer.\n\n# Context & Source Note\n**Second-Brain Workflow Inside Nexus**\n\nCapture fleeting thoughts with zero friction, attach linked ideas as tactile sparks, and forge any note + ideas into a structured AI prompt whenever ready.\n\n# Associated Ideas to Incorporate\n- Run an automatic evening clustering pass that groups stray thoughts by theme ★ [ready]\n\n# Task\nTransform this concept into a crisp UX brief.",
+          createdAt: ago(2),
+        },
+      ],
+      autoOrg: {
+        suggestedCluster: "Product & Design",
+        suggestedTags: [],
+        confidence: 0.92,
+        lastOrganizedAt: ago(1),
+        status: "organized",
+      },
+      createdAt: ago(12),
+      updatedAt: ago(1),
+    },
+    {
+      id: "n2",
+      title: "Random Thought: Weekly Finance + Energy Review Prompt",
+      content:
+        "What if I exported my monthly spending + electricity usage trends and fed them into a single personal-CFO prompt every Sunday evening?",
+      kind: "thought",
+      accent: "amber",
+      pinned: false,
+      tags: ["random", "finance"],
+      ideas: [
+        {
+          id: "idea_3",
+          text: "Ask the LLM to flag 3 highest-leverage cost optimizations without cutting quality of life",
+          stage: "spark",
+          starred: true,
+          createdAt: ago(4),
+        },
+      ],
+      prompts: [],
+      autoOrg: {
+        suggestedCluster: null,
+        suggestedTags: [],
+        confidence: null,
+        lastOrganizedAt: null,
+        status: "unorganized",
+      },
+      createdAt: ago(4.5),
+      updatedAt: ago(4),
+    },
+    {
+      id: "n3",
+      title: "Prompt Seed: Multi-Lens Code Review Rubric",
+      content:
+        "Review a pull request from three distinct lenses: Security & Edge Cases, Performance, and Readability. Output a severity-ranked list with concrete patch suggestions.",
+      kind: "prompt-seed",
+      accent: "pos",
+      pinned: false,
+      tags: ["engineering", "prompts"],
+      ideas: [
+        {
+          id: "idea_4",
+          text: "Include an Executive Summary table comparing risk vs effort",
+          stage: "ready",
+          starred: true,
+          createdAt: ago(10),
+        },
+      ],
+      prompts: [],
+      autoOrg: {
+        suggestedCluster: "AI & Prompt Craft",
+        suggestedTags: ["ai"],
+        confidence: 0.86,
+        lastOrganizedAt: ago(8),
+        status: "suggested",
+      },
+      createdAt: ago(18),
+      updatedAt: ago(8),
+    },
+  ];
+}

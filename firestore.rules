@@ -279,6 +279,27 @@ service cloud.firestore {
         && request.resource.data.createdAt is number;
     }
 
+    // ---------- Notes (Thoughts, Linked Ideas & Forged Prompts) ----------
+    function validNote(d) {
+      return d.keys().hasOnly(['title', 'content', 'kind', 'accent', 'pinned', 'tags', 'ideas', 'prompts', 'autoOrg', 'createdAt', 'updatedAt'])
+        && d.title is string && d.title.size() <= 200
+        && d.content is string && d.content.size() <= 20000
+        && d.kind in ['thought', 'note', 'prompt-seed']
+        && d.accent in ['cyan', 'violet', 'amber', 'pos', 'pink']
+        && d.pinned is bool
+        && d.tags is list && d.tags.size() <= 20
+        && d.ideas is list && d.ideas.size() <= 60
+        && d.prompts is list && d.prompts.size() <= 30
+        && d.autoOrg is map
+        && d.createdAt is number
+        && d.updatedAt is number;
+    }
+
+    match /notes/{uid}/items/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validNote(request.resource.data);
+    }
+
     // Everything else is closed.
     match /{document=**} {
       allow read, write: if false;
