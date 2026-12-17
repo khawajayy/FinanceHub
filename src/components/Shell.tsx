@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  LayoutGrid, Wallet, ReceiptText, Landmark, LineChart, Briefcase, Star, Newspaper, BookOpen, Target, Settings2, Zap, Gauge, CalendarClock, Plug, ListTodo, Mountain, CarFront, BookMarked, Wrench,
+  LayoutGrid, Wallet, ReceiptText, Landmark, LineChart, Briefcase, Star, Newspaper, BookOpen, Target, Settings2, Zap, Gauge, CalendarClock, Plug, ListTodo, Mountain, CarFront, BookMarked, Wrench, NotebookPen,
   Sun, Moon, MoonStar, LogOut, RefreshCw, Cloud, CloudOff, Plus, ShoppingBag, Settings,
 } from "lucide-react";
 import { NavLink, useLocation, useNavigate, useOutlet } from "react-router-dom";
@@ -38,7 +38,7 @@ export function Logo({ size = 34 }: { size?: number }) {
 }
 
 const NAV: { group: string; items: { to: string; label: string; icon: ReactNode; end?: boolean }[] }[] = [
-  { group: "Overview", items: [{ to: "/", label: "Hub", icon: <LayoutGrid size={18} />, end: true }, { to: "/tasks", label: "Tasks", icon: <ListTodo size={18} /> }, { to: "/goals", label: "Goals", icon: <Mountain size={18} /> }] },
+  { group: "Overview", items: [{ to: "/", label: "Hub", icon: <LayoutGrid size={18} />, end: true }, { to: "/tasks", label: "Tasks", icon: <ListTodo size={18} /> }, { to: "/goals", label: "Goals", icon: <Mountain size={18} /> }, { to: "/notes", label: "Notes", icon: <NotebookPen size={18} /> }] },
   {
     group: "Expenses", items: [
       { to: "/expenses", label: "Spending", icon: <Wallet size={18} />, end: true },
@@ -128,7 +128,7 @@ function SideNav() {
 
 const MOBILE = [
   { to: "/", label: "Hub", icon: <LayoutGrid size={20} />, match: (p: string) => p === "/" },
-  { to: "/tasks", label: "Tasks", icon: <ListTodo size={20} />, match: (p: string) => p.startsWith("/tasks") || p.startsWith("/goals") },
+  { to: "/tasks", label: "Tasks", icon: <ListTodo size={20} />, match: (p: string) => p.startsWith("/tasks") || p.startsWith("/goals") || p.startsWith("/notes") },
   { to: "/expenses", label: "Spend", icon: <Wallet size={20} />, match: (p: string) => p.startsWith("/expenses") },
   { to: "/invest", label: "Invest", icon: <LineChart size={20} />, match: (p: string) => p.startsWith("/invest") },
   { to: "/power", label: "Power", icon: <Zap size={20} />, match: (p: string) => p.startsWith("/power") },
@@ -182,6 +182,7 @@ function TopBar() {
   const inPower = pathname.startsWith("/power");
   const inTasks = pathname.startsWith("/tasks");
   const inGoals = pathname.startsWith("/goals");
+  const inNotes = pathname.startsWith("/notes");
   const inGarage = pathname.startsWith("/garage");
   const openGarage = useGarage((s) => s.openModal);
   const hasVehicle = useGarage((s) => s.vehicles.length > 0);
@@ -190,6 +191,7 @@ function TopBar() {
   const primary = () => {
     if (inInvest) openInvest();
     else if (inTasks) document.getElementById("task-quick-add")?.focus();
+    else if (inNotes) document.getElementById("note-quick-add")?.focus();
     else if (inGoals) openGoal(null);
     else if (inGarage) openGarage({ type: hasVehicle ? "fuel" : "vehicle" });
     else if (inPower) { navigate("/power"); setTimeout(() => document.getElementById("power-reading")?.focus(), 350); }
@@ -223,7 +225,7 @@ function TopBar() {
           </button>
         )}
         <button className="btn btn-primary" onClick={primary}>
-          <Plus size={16} /> <span className="hidden sm:inline">{inInvest ? "Trade" : inPower ? "Reading" : inTasks ? "Task" : inGoals ? "Goal" : inGarage ? (hasVehicle ? "Refuel" : "Vehicle") : "Transaction"}</span>
+          <Plus size={16} /> <span className="hidden sm:inline">{inInvest ? "Trade" : inPower ? "Reading" : inTasks ? "Task" : inNotes ? "Note" : inGoals ? "Goal" : inGarage ? (hasVehicle ? "Refuel" : "Vehicle") : "Transaction"}</span>
         </button>
         <button className="icon-btn !h-9 !w-9 glass" onClick={toggleTheme} aria-label="Toggle theme">
           <AnimatePresence mode="wait" initial={false}>
@@ -266,7 +268,7 @@ export function Shell() {
         {location.pathname.startsWith("/power") && <SectionTabs group="Electricity" />}
         {location.pathname.startsWith("/garage") && <SectionTabs group="Garage" />}
         {location.pathname.startsWith("/expenses") && <SectionTabs group="Expenses" />}
-        {(location.pathname.startsWith("/tasks") || location.pathname.startsWith("/goals")) && <SectionTabs group="Overview" />}
+        {(location.pathname.startsWith("/tasks") || location.pathname.startsWith("/goals") || location.pathname.startsWith("/notes")) && <SectionTabs group="Overview" />}
         <AnimatePresence mode="wait">
           <motion.div key={location.pathname}
             // No blur (it rasterises the whole page every frame) and a short exit, since the next page waits for it.

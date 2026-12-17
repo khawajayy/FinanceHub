@@ -10,6 +10,8 @@ import { usePower } from "@/stores/power";
 import { useTasks } from "@/stores/tasks";
 import { useGoals } from "@/stores/goals";
 import { useGarage } from "@/stores/garage";
+import { useNotes } from "@/stores/notes";
+import Notes from "@/modules/notes/Notes";
 import Garage from "@/modules/garage/Garage";
 import GarageLogbook from "@/modules/garage/Logbook";
 import GarageMaintenance from "@/modules/garage/Maintenance";
@@ -54,8 +56,8 @@ export default function App() {
 
   // Start / stop the Firestore subscriptions with the signed-in user.
   useEffect(() => {
-    if (user) { useExpenses.getState().start(user.uid); useInvest.getState().start(user.uid); usePower.getState().start(user.uid); useTasks.getState().start(user.uid); useGoals.getState().start(user.uid); useGarage.getState().start(user.uid); }
-    else { useExpenses.getState().stop(); useInvest.getState().stop(); usePower.getState().stop(); useTasks.getState().stop(); useGoals.getState().stop(); useGarage.getState().stop(); }
+    if (user) { useExpenses.getState().start(user.uid); useInvest.getState().start(user.uid); usePower.getState().start(user.uid); useTasks.getState().start(user.uid); useGoals.getState().start(user.uid); useGarage.getState().start(user.uid); useNotes.getState().start(user.uid); }
+    else { useExpenses.getState().stop(); useInvest.getState().stop(); usePower.getState().stop(); useTasks.getState().stop(); useGoals.getState().stop(); useGarage.getState().stop(); useNotes.getState().stop(); }
   }, [user]);
 
   return (
@@ -68,6 +70,7 @@ export default function App() {
               <Route index element={<Hub />} />
               <Route path="tasks" element={<Tasks />} />
               <Route path="goals" element={<LifeGoals />} />
+              <Route path="notes" element={<Notes />} />
               <Route path="expenses" element={<ExpenseOverview />} />
               <Route path="expenses/transactions" element={<ExpenseTransactions />} />
               <Route path="expenses/networth" element={<NetWorth />} />

@@ -15,6 +15,7 @@ import { PowerHubCard } from "@/modules/power/HubCard";
 import { GarageHubCard } from "@/modules/garage/HubCard";
 import { TasksHubCard } from "@/modules/tasks/HubCard";
 import { GoalsHubCard } from "@/modules/goals/HubCard";
+import { NotesHubCard } from "@/modules/notes/HubCard";
 import { DailyLesson } from "@/modules/lessons/DailyLesson";
 import { useSeparateBuckets } from "@/modules/expenses/common";
 
@@ -110,6 +111,8 @@ export default function Hub() {
         <TasksHubCard delay={0.05} />
         <GoalsHubCard delay={0.1} />
       </div>
+
+      <NotesHubCard delay={0.12} />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card delay={0.08}>
