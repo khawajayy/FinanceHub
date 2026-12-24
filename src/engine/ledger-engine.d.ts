@@ -100,6 +100,10 @@ export interface ValuationCtx {
   now: number;
 }
 export interface SeriesPoint { t: number; v: number; nc: number; profit: number; retPct: number }
+export interface SplitCandidate {
+  txnId: string; assetId: string; date: string; preQty: number; postQty: number; qtyDelta: number; ratio: number; note: string;
+}
+
 export interface RangeStats {
   depositsP: number; withdrawalsP: number; netInvestedP: number; realizedP: number; feesP: number;
   buysP: number; sellsP: number; equityStart: number; equityEnd: number; periodReturn: number;
@@ -130,6 +134,7 @@ interface LedgerEngineApi {
     realizedByTxn: Record<string, number>; basisByTxn: Record<string, number>; holdingMsByTxn: Record<string, number>;
     allSellGroups: SellGroup[]; inRangeGroups: SellGroup[]; sellGroupsMap: Record<string, SellGroup>; analytics: Analytics;
   };
+  detectSplitAdjustments(txns: Txn[]): SplitCandidate[];
   equitySeries(ctx: ValuationCtx, range: Range, filter: string, currentEquity: number | null, equityHistory: { t: number; v: number }[]): SeriesPoint[];
   rangeStats(ctx: ValuationCtx, range: Range): RangeStats;
 }

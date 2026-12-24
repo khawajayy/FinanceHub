@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { BarChart3, BookOpen, ChevronDown, Download, Layers, Pencil, Plus, Trash2, Upload, Timer } from "lucide-react";
+import { BarChart3, BookOpen, ChevronDown, Download, Layers, Pencil, Plus, Split, Trash2, Upload, Timer } from "lucide-react";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import LE, { type Txn, type SellGroup } from "@/engine/ledger-engine.js";
 import { Card, CardHeader, Empty, Tag, TYPE_TAG } from "@/components/ui";
@@ -9,6 +9,7 @@ import { ledgerTradeDays, normalizeSynced, useInvest } from "@/stores/invest";
 import { confirmDialog, toast } from "@/stores/ui";
 import { PageTitle } from "@/modules/expenses/common";
 import { Arrow, RangeBar, Sec, useRange } from "./common";
+import { FixSplitsModal } from "./FixSplitsModal";
 
 const fmtDate = (d: string) => new Date(d).toLocaleString([], { year: "2-digit", month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit" });
 const fmtSplitRatio = (r: number) => {
@@ -39,6 +40,7 @@ export default function Ledger() {
   const openInvest = useActions((s) => s.openInvest);
   const R = useRange();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [fixSplitsOpen, setFixSplitsOpen] = useState(false);
 
   const res = useMemo(() => LE.computeClosedTradesAndAnalytics(transactions, R, assets), [transactions, R, assets]);
   const a = res.analytics;
@@ -205,6 +207,7 @@ export default function Ledger() {
           right={<>
             <button className={cx("btn btn-sm", prefs.combineSells && "!bg-violet/15 !text-violet ring-1 ring-violet/30")} onClick={() => { setPrefs({ combineSells: !prefs.combineSells }); toast(!prefs.combineSells ? "Combining successive partial sells" : "Showing every transaction"); }}>
               <Layers size={13} /> {prefs.combineSells ? "Combined sells" : "Combine sells"}</button>
+            <button className="btn btn-sm" onClick={() => setFixSplitsOpen(true)}><Split size={13} /> Fix splits</button>
             <button className="btn btn-sm" onClick={exportJSON}><Download size={13} /> Export</button>
             <button className="btn btn-sm" onClick={importJSON}><Upload size={13} /> Import</button>
             <button className="btn btn-sm btn-primary" onClick={() => openInvest()}><Plus size={13} /> Add</button>
@@ -218,6 +221,7 @@ export default function Ledger() {
           </div>
         )}
       </Card>
+      <FixSplitsModal open={fixSplitsOpen} onClose={() => setFixSplitsOpen(false)} />
     </>
   );
 }

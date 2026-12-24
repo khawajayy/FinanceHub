@@ -449,5 +449,22 @@ describe("LedgerEngine - splits & readjustments", () => {
     expect(LE.sanitizeTransaction({ id: "s4", type: "SPLIT", assetId: "__proto__", ratio: 2, date: iso(T0) }, 0)).toBeNull();
     expect(LE.sanitizeTransaction({ id: "s5", type: "SPLIT", ratio: 2, date: iso(T0) }, 0)).toBeNull();
   });
+
+  test("detectSplitAdjustments finds asset ADJUST rows with computed ratios and skips cash ADJUST", () => {
+    const txns = [
+      { id: "1", type: "DEPOSIT", amount: 2000, date: iso(T0) },
+      { id: "2", type: "ADJUST", target: "cash", delta: 50, date: iso(T0 + 1000) },
+      { id: "3", type: "BUY", assetId: "stock:SNDK", qty: 10, price: 100, fee: 0, date: iso(T0 + D) },
+      { id: "4", type: "ADJUST", target: "asset", assetId: "stock:SNDK", qtyDelta: 90, date: iso(T0 + 2 * D), note: "10:1" },
+      { id: "5", type: "BUY", assetId: "crypto:SNXXB", qty: 100, price: 1, fee: 0, date: iso(T0 + 3 * D) },
+      { id: "6", type: "ADJUST", target: "asset", assetId: "crypto:SNXXB", qtyDelta: -90, date: iso(T0 + 4 * D) },
+      { id: "7", type: "ADJUST", target: "asset", assetId: "stock:NOPE", qtyDelta: 5, date: iso(T0 + 5 * D) },
+    ];
+    const found = LE.detectSplitAdjustments(txns);
+    expect(found).toHaveLength(2);
+    expect(found[0]).toMatchObject({ txnId: "4", assetId: "stock:SNDK", preQty: 10, postQty: 100, ratio: 10, note: "10:1" });
+    expect(found[1]).toMatchObject({ txnId: "6", assetId: "crypto:SNXXB", preQty: 100, postQty: 10 });
+    expect(found[1].ratio).toBeCloseTo(0.1, 9);
+  });
 });
 
