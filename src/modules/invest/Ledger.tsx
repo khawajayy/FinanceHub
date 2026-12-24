@@ -11,6 +11,16 @@ import { PageTitle } from "@/modules/expenses/common";
 import { Arrow, RangeBar, Sec, useRange } from "./common";
 
 const fmtDate = (d: string) => new Date(d).toLocaleString([], { year: "2-digit", month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+const fmtSplitRatio = (r: number) => {
+  if (!Number.isFinite(r) || r <= 0) return "split";
+  if (r >= 1) {
+    const clean = Number.isInteger(r) ? r : +r.toFixed(4);
+    return `${clean}:1 forward split`;
+  }
+  const inv = 1 / r;
+  const cleanInv = Math.abs(inv - Math.round(inv)) < 1e-4 ? Math.round(inv) : +inv.toFixed(4);
+  return `1:${cleanInv} reverse split`;
+};
 const HoldTag = ({ days, title }: { days: number; title: string }) => days > 0 ? <Tag className="!normal-case" title={title}><Timer size={10} />{formatDurationDays(days)}</Tag> : null;
 
 function A({ label, children, sub }: { label: string; children: ReactNode; sub?: ReactNode }) {
@@ -93,6 +103,10 @@ export default function Ledger() {
       showNote = true;
       if (t.target === "cash") { detail = `Cash adjustment (${t.delta! >= 0 ? "added" : "removed"})`; amount = t.delta!; }
       else { detail = `${t.qtyDelta! >= 0 ? "+" : "−"}${fmtNum(Math.abs(t.qtyDelta!))} ${sym(t.assetId)} (holding adjustment)`; amount = null; }
+    } else if (t.type === "SPLIT") {
+      showNote = true;
+      detail = <><b>{sym(t.assetId)}</b> · {fmtSplitRatio(t.ratio || 1)} <span className="text-xs text-muted">(×{fmtNum(t.ratio || 1)})</span></>;
+      amount = null;
     } else {
       showNote = true;
       const gross = t.qty! * t.price!, fee = t.fee || 0;

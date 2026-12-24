@@ -13,7 +13,7 @@
 "use strict";
 
 const EPS = 1e-9;
-const TX_TYPES = ["DEPOSIT", "WITHDRAW", "BUY", "SELL", "ADJUST"];
+const TX_TYPES = ["DEPOSIT", "WITHDRAW", "BUY", "SELL", "ADJUST", "SPLIT"];
 const ASSET_TYPES = ["crypto", "stock"];
 const MAX_NOTE = 500;
 const MAX_NAME = 120;
@@ -92,6 +92,10 @@ function sanitizeTransaction(t, index) {
     out.qty = t.qty;
     out.price = t.price;
     out.fee = isNum(t.fee) && t.fee > 0 ? t.fee : 0;
+  } else if (t.type === "SPLIT") {
+    if (!isSafeId(t.assetId) || !posNum(t.ratio)) return null;
+    out.assetId = t.assetId;
+    out.ratio = t.ratio;
   } else {
     if (t.target === "cash") {
       if (!isNum(t.delta) || t.delta === 0) return null;
@@ -294,6 +298,15 @@ function applyTxn(book, t) {
         flatten(p);
       }
       return 0;
+    case "SPLIT": {
+      const p = position(book, t.assetId);
+      if (p.qty > EPS) {
+        p.qty *= t.ratio;                           // costBasis unchanged -> avgCost /= ratio
+        if (isNum(p.lastPrice) && p.lastPrice > 0) p.lastPrice /= t.ratio;
+      }
+      flatten(p);
+      return 0;
+    }
     default:
       return 0;
   }
@@ -493,6 +506,15 @@ function computeClosedTradesAndAnalytics(allTxns, range, assets) {
           delete activeSellGroupByAsset[t.assetId];
         }
       }
+    } else if (t.type === "SPLIT") {
+      const p = pos[t.assetId];
+      if (p && p.qty > EPS) {
+        p.qty *= t.ratio;
+      }
+      const lots = buyLots[t.assetId];
+      if (lots) {
+        for (const lot of lots) lot.qty *= t.ratio;
+      }
     }
   }
 
@@ -627,6 +649,67 @@ function interpolate(points, t) {
   return span > 0 ? a.p + ((t - a.t) / span) * (b.p - a.p) : a.p;
 }
 
+function buildSplitIndex(sortedTxns) {
+  const idx = dict();
+  for (const t of sortedTxns) {
+    if (t.type !== "SPLIT" || !posNum(t.ratio)) continue;
+    const list = idx[t.assetId] || (idx[t.assetId] = []);
+    list.push({ t: txTime(t), ratio: t.ratio });
+  }
+  return idx;
+}
+
+// Product of split ratios for all splits strictly after timestamp `t`.
+function splitFactorAfter(splits, t) {
+  if (!splits || !splits.length) return 1;
+  let f = 1;
+  for (const s of splits) {
+    if (s.t > t) f *= s.ratio;
+  }
+  return f;
+}
+
+// Linear interpolation between a fallback trade price and today's live price.
+function interpolateFallback(basePrice, baseTime, curPrice, now, t) {
+  if (curPrice != null) {
+    const st = baseTime || t;
+    const base = basePrice != null ? basePrice : curPrice;
+    if (t >= now || st >= now) return curPrice;
+    if (t <= st) return base;
+    return base + ((t - st) / (now - st)) * (curPrice - base);
+  }
+  return basePrice || 0;
+}
+
+function positionValueAt(ctx, assetId, p, t, splits) {
+  const futureFactor = splitFactorAfter(splits, t);
+  const h = ctx.priceHistory[assetId];
+  if (h && h.points && h.points.length) {
+    let histPrice = interpolate(h.points, t);
+    if (futureFactor !== 1) {
+      // If cached history predates a split, its points before that split are
+      // still in pre-split units — normalize them to today's post-split basis.
+      if (isNum(h.updatedAt) && h.updatedAt > 0) {
+        let staleFactor = 1;
+        for (const s of splits) {
+          if (s.t > t && h.updatedAt < s.t) staleFactor *= s.ratio;
+        }
+        if (staleFactor !== 1) histPrice /= staleFactor;
+      }
+      return (p.qty * futureFactor) * histPrice;
+    }
+    return p.qty * histPrice;
+  }
+  const pr = ctx.prices[assetId];
+  const cur = pr ? pr.price : null;
+  if (futureFactor !== 1) {
+    const adjQty = p.qty * futureFactor;
+    const adjLastPrice = p.lastPrice != null ? p.lastPrice / futureFactor : null;
+    return adjQty * interpolateFallback(adjLastPrice, p.lastTime, cur, ctx.now, t);
+  }
+  return p.qty * interpolateFallback(p.lastPrice, p.lastTime, cur, ctx.now, t);
+}
+
 // Estimated price of an asset at time t: market history when we have it,
 // otherwise a straight line from the last trade price to today's live price.
 function priceAt(ctx, assetId, t, fallbackPrice, fallbackTime) {
@@ -634,24 +717,19 @@ function priceAt(ctx, assetId, t, fallbackPrice, fallbackTime) {
   if (h && h.points && h.points.length) return interpolate(h.points, t);
   const pr = ctx.prices[assetId];
   const cur = pr ? pr.price : null;
-  if (cur != null) {
-    const now = ctx.now;
-    const st = fallbackTime || t;
-    const base = fallbackPrice != null ? fallbackPrice : cur;
-    if (t >= now || st >= now) return cur;
-    if (t <= st) return base;
-    return base + ((t - st) / (now - st)) * (cur - base);
-  }
-  return fallbackPrice || 0;
+  return interpolateFallback(fallbackPrice, fallbackTime, cur, ctx.now, t);
 }
 
-function valueBook(ctx, book, t, filter) {
+function valueBook(ctx, book, t, filter, splitIndex) {
   let holdingsValue = 0, filteredCost = 0;
   for (const assetId of Object.keys(book.pos)) {
     const p = book.pos[assetId];
     if (p.qty <= EPS) continue;
     if (filter !== "all" && assetId !== filter) continue;
-    holdingsValue += p.qty * priceAt(ctx, assetId, t, p.lastPrice, p.lastTime);
+    const splits = splitIndex ? splitIndex[assetId] : null;
+    holdingsValue += splits
+      ? positionValueAt(ctx, assetId, p, t, splits)
+      : p.qty * priceAt(ctx, assetId, t, p.lastPrice, p.lastTime);
     filteredCost += p.costBasis;
   }
   const perAsset = filter !== "all";
@@ -667,13 +745,14 @@ function valueBook(ctx, book, t, filter) {
  */
 function valueSeries(ctx, times, filter) {
   const sorted = sortChrono(ctx.transactions);
+  const splitIndex = buildSplitIndex(sorted);
   const ts = [...times].sort((a, b) => a - b);
   const book = newBook();
   const out = [];
   let i = 0;
   for (const t of ts) {
     while (i < sorted.length && txTime(sorted[i]) <= t) applyTxn(book, sorted[i++]);
-    out.push(Object.assign({ t }, valueBook(ctx, book, t, filter || "all")));
+    out.push(Object.assign({ t }, valueBook(ctx, book, t, filter || "all", splitIndex)));
   }
   return out;
 }

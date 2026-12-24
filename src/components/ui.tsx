@@ -217,7 +217,8 @@ export function Tag({ children, className, title }: { children: ReactNode; class
 
 export const TYPE_TAG: Record<string, string> = {
   DEPOSIT: "!bg-pos/12 !text-pos", WITHDRAW: "!bg-amber/12 !text-amber", BUY: "!bg-cyan/12 !text-cyan",
-  SELL: "!bg-pink/12 !text-pink", ADJUST: "!bg-violet/12 !text-violet", crypto: "!bg-amber/12 !text-amber", stock: "!bg-cyan/12 !text-cyan",
+  SELL: "!bg-pink/12 !text-pink", ADJUST: "!bg-violet/12 !text-violet", SPLIT: "!bg-amber/15 !text-amber",
+  crypto: "!bg-amber/12 !text-amber", stock: "!bg-cyan/12 !text-cyan",
 };
 
 export function Ring({ progress, size = 160, stroke = 12, reached, children }: { progress: number; size?: number; stroke?: number; reached?: boolean; children?: ReactNode }) {
