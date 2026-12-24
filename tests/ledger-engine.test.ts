@@ -295,3 +295,159 @@ describe("LedgerEngine - trade analytics & grouped partial sells", () => {
   });
 });
 
+describe("LedgerEngine - splits & readjustments", () => {
+  test("forward split (10:1) scales qty and avg cost without changing cost basis or cash", () => {
+    const s = stateWith([
+      { id: "1", type: "DEPOSIT", amount: 1000, date: iso(T0) },
+      { id: "2", type: "BUY", assetId: "stock:SNDK", qty: 10, price: 100, fee: 0, date: iso(T0 + D) },
+      { id: "3", type: "SPLIT", assetId: "stock:SNDK", ratio: 10, date: iso(T0 + 5 * D) },
+      { id: "4", type: "SELL", assetId: "stock:SNDK", qty: 50, price: 12, fee: 0, date: iso(T0 + 6 * D) },
+    ], { prices: { "stock:SNDK": { price: 12 } } });
+    const p = LE.summarize(s);
+    expect(p.cash).toBeCloseTo(600, 9);
+    expect(p.realized).toBeCloseTo(100, 9);
+    expect(p.holdings[0].qty).toBeCloseTo(50, 9);
+    expect(p.holdings[0].avgCost).toBeCloseTo(10, 9);
+    expect(p.holdings[0].costBasis).toBeCloseTo(500, 9);
+    expect(p.holdings[0].unrealized).toBeCloseTo(100, 9);
+  });
+
+  test("reverse split (1:10) scales qty and avg cost accurately", () => {
+    const s = stateWith([
+      { id: "1", type: "DEPOSIT", amount: 1000, date: iso(T0) },
+      { id: "2", type: "BUY", assetId: "crypto:SNXXB", qty: 1000, price: 1, fee: 0, date: iso(T0 + D) },
+      { id: "3", type: "SPLIT", assetId: "crypto:SNXXB", ratio: 0.1, date: iso(T0 + 5 * D) },
+    ], { prices: { "crypto:SNXXB": { price: 10 } } });
+    const p = LE.summarize(s);
+    expect(p.holdings[0].qty).toBeCloseTo(100, 9);
+    expect(p.holdings[0].avgCost).toBeCloseTo(10, 9);
+    expect(p.holdings[0].costBasis).toBeCloseTo(1000, 9);
+    expect(p.equity).toBeCloseTo(1000, 9);
+    expect(p.totalReturn).toBeCloseTo(0, 9);
+  });
+
+  test("equitySeries has zero spike across a forward split without priceHistory (SNDK/SNXXB)", () => {
+    const txns = [
+      { id: "1", type: "DEPOSIT", amount: 1000, date: iso(T0) },
+      { id: "2", type: "BUY", assetId: "stock:SNDK", qty: 10, price: 100, fee: 0, date: iso(T0 + D) },
+      { id: "3", type: "SPLIT", assetId: "stock:SNDK", ratio: 10, date: iso(T0 + 5 * D) },
+    ];
+    const ctx = {
+      transactions: txns,
+      prices: { "stock:SNDK": { price: 10 } },
+      priceHistory: {},
+      now: T0 + 10 * D,
+    };
+    const series = LE.equitySeries(ctx, { startTs: T0, endTs: T0 + 10 * D, isAll: true }, "all", 1000, []);
+    expect(series.length).toBeGreaterThan(5);
+    for (const pt of series) {
+      expect(pt.v).toBeCloseTo(1000, 2);
+      expect(pt.profit).toBeCloseTo(0, 2);
+    }
+  });
+
+  test("equitySeries has zero spike across a reverse split without priceHistory", () => {
+    const txns = [
+      { id: "1", type: "DEPOSIT", amount: 1000, date: iso(T0) },
+      { id: "2", type: "BUY", assetId: "crypto:SNXXB", qty: 1000, price: 1, fee: 0, date: iso(T0 + D) },
+      { id: "3", type: "SPLIT", assetId: "crypto:SNXXB", ratio: 0.1, date: iso(T0 + 5 * D) },
+    ];
+    const ctx = {
+      transactions: txns,
+      prices: { "crypto:SNXXB": { price: 10 } },
+      priceHistory: {},
+      now: T0 + 10 * D,
+    };
+    const series = LE.equitySeries(ctx, { startTs: T0, endTs: T0 + 10 * D, isAll: true }, "all", 1000, []);
+    for (const pt of series) {
+      expect(pt.v).toBeCloseTo(1000, 2);
+      expect(pt.profit).toBeCloseTo(0, 2);
+    }
+  });
+
+  test("chained splits keep pre-split valuation smooth and exact", () => {
+    const txns = [
+      { id: "1", type: "DEPOSIT", amount: 1000, date: iso(T0) },
+      { id: "2", type: "BUY", assetId: "stock:SNDK", qty: 10, price: 100, fee: 0, date: iso(T0 + D) },
+      { id: "3", type: "SPLIT", assetId: "stock:SNDK", ratio: 2, date: iso(T0 + 3 * D) },
+      { id: "4", type: "SPLIT", assetId: "stock:SNDK", ratio: 5, date: iso(T0 + 6 * D) },
+    ];
+    const ctx = {
+      transactions: txns,
+      prices: { "stock:SNDK": { price: 10 } },
+      priceHistory: {},
+      now: T0 + 10 * D,
+    };
+    const series = LE.equitySeries(ctx, { startTs: T0, endTs: T0 + 10 * D, isAll: true }, "all", 1000, []);
+    for (const pt of series) {
+      expect(pt.v).toBeCloseTo(1000, 2);
+    }
+  });
+
+  test("valueSeries scales pre-split qty when priceHistory is post-split adjusted", () => {
+    const txns = [
+      { id: "1", type: "DEPOSIT", amount: 1000, date: iso(T0) },
+      { id: "2", type: "BUY", assetId: "crypto:SNXXB", qty: 10, price: 100, fee: 0, date: iso(T0 + D) },
+      { id: "3", type: "SPLIT", assetId: "crypto:SNXXB", ratio: 10, date: iso(T0 + 5 * D) },
+    ];
+    const ctx = {
+      transactions: txns,
+      prices: { "crypto:SNXXB": { price: 10 } },
+      priceHistory: {
+        "crypto:SNXXB": {
+          points: [{ t: T0 + D, p: 10 }, { t: T0 + 10 * D, p: 10 }],
+          days: 30,
+          updatedAt: T0 + 9 * D, // fetched AFTER split -> post-split adjusted
+        },
+      },
+      now: T0 + 10 * D,
+    };
+    const pts = LE.valueSeries(ctx, [T0 + 2 * D, T0 + 5 * D, T0 + 8 * D], "all");
+    for (const pt of pts) expect(pt.value).toBeCloseTo(1000, 6);
+  });
+
+  test("valueSeries normalizes stale pre-split priceHistory cached before the split", () => {
+    const txns = [
+      { id: "1", type: "DEPOSIT", amount: 1000, date: iso(T0) },
+      { id: "2", type: "BUY", assetId: "crypto:SNXXB", qty: 10, price: 100, fee: 0, date: iso(T0 + D) },
+      { id: "3", type: "SPLIT", assetId: "crypto:SNXXB", ratio: 10, date: iso(T0 + 5 * D) },
+    ];
+    const ctx = {
+      transactions: txns,
+      prices: { "crypto:SNXXB": { price: 10 } },
+      priceHistory: {
+        "crypto:SNXXB": {
+          points: [{ t: T0 + D, p: 100 }, { t: T0 + 4 * D, p: 100 }],
+          days: 30,
+          updatedAt: T0 + 4 * D, // fetched BEFORE split -> raw pre-split prices
+        },
+      },
+      now: T0 + 10 * D,
+    };
+    const pts = LE.valueSeries(ctx, [T0 + 2 * D, T0 + 4 * D], "all");
+    for (const pt of pts) expect(pt.value).toBeCloseTo(1000, 6);
+  });
+
+  test("computeClosedTradesAndAnalytics scales FIFO lots across a split", () => {
+    const txns = [
+      { id: "1", type: "DEPOSIT", amount: 1000, date: iso(T0) },
+      { id: "2", type: "BUY", assetId: "stock:SNDK", qty: 10, price: 100, fee: 0, date: iso(T0) },
+      { id: "3", type: "SPLIT", assetId: "stock:SNDK", ratio: 10, date: iso(T0 + 2 * D) },
+      { id: "4", type: "SELL", assetId: "stock:SNDK", qty: 100, price: 12, fee: 0, date: iso(T0 + 5 * D) },
+    ];
+    const res = LE.computeClosedTradesAndAnalytics(txns, { isAll: true }, { "stock:SNDK": { symbol: "SNDK" } });
+    expect(res.realizedByTxn["4"]).toBeCloseTo(200, 9);
+    expect(res.holdingMsByTxn["4"]).toBe(5 * D);
+    expect(res.analytics.avgHoldingTimeProfitableDays).toBe(5);
+  });
+
+  test("sanitizeTransaction validates SPLIT rows", () => {
+    const okSplit = LE.sanitizeTransaction({ id: "s1", type: "SPLIT", assetId: "stock:SNDK", ratio: 10, date: iso(T0) }, 0);
+    expect(okSplit).toMatchObject({ id: "s1", type: "SPLIT", assetId: "stock:SNDK", ratio: 10 });
+    expect(LE.sanitizeTransaction({ id: "s2", type: "SPLIT", assetId: "stock:SNDK", ratio: 0, date: iso(T0) }, 0)).toBeNull();
+    expect(LE.sanitizeTransaction({ id: "s3", type: "SPLIT", assetId: "stock:SNDK", ratio: -2, date: iso(T0) }, 0)).toBeNull();
+    expect(LE.sanitizeTransaction({ id: "s4", type: "SPLIT", assetId: "__proto__", ratio: 2, date: iso(T0) }, 0)).toBeNull();
+    expect(LE.sanitizeTransaction({ id: "s5", type: "SPLIT", ratio: 2, date: iso(T0) }, 0)).toBeNull();
+  });
+});
+

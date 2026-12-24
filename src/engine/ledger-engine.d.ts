@@ -1,4 +1,4 @@
-export type TxType = "DEPOSIT" | "WITHDRAW" | "BUY" | "SELL" | "ADJUST";
+export type TxType = "DEPOSIT" | "WITHDRAW" | "BUY" | "SELL" | "ADJUST" | "SPLIT";
 export type AssetType = "crypto" | "stock";
 
 export interface Asset {
@@ -24,6 +24,7 @@ export interface Txn {
   target?: "cash" | "asset";
   delta?: number;
   qtyDelta?: number;
+  ratio?: number;
 }
 
 export interface PricePoint { price: number; updatedAt: string }

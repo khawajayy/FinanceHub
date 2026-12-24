@@ -37,6 +37,7 @@ export function InvestTxnModal() {
   const [pct, setPct] = useState(0); const [sizeHint, setSizeHint] = useState("");
   const [adjTarget, setAdjTarget] = useState<"cash" | "asset">("cash"); const [adjDir, setAdjDir] = useState<"add" | "remove">("add");
   const [adjAsset, setAdjAsset] = useState(""); const [adjAmt, setAdjAmt] = useState("");
+  const [splitAsset, setSplitAsset] = useState(""); const [splitRatio, setSplitRatio] = useState(""); const [splitNewQty, setSplitNewQty] = useState("");
   const [date, setDate] = useState(""); const [note, setNote] = useState("");
   const [liveBusy, setLiveBusy] = useState(false);
 
@@ -54,16 +55,39 @@ export function InvestTxnModal() {
       setAdjTarget(t.target === "cash" ? "cash" : "asset");
       const d = (t.target === "cash" ? t.delta : t.qtyDelta) || 0;
       setAdjDir(d >= 0 ? "add" : "remove"); setAdjAmt(fmtAmtStr(Math.abs(d))); setAdjAsset(t.assetId || "");
-    } else { setAdjTarget("cash"); setAdjDir("add"); setAdjAmt(""); setAdjAsset(""); }
+      setSplitAsset(t.target === "asset" ? (t.assetId || "") : ""); setSplitRatio(""); setSplitNewQty("");
+    } else if (t.type === "SPLIT") {
+      setAdjTarget("cash"); setAdjDir("add"); setAdjAmt(""); setAdjAsset("");
+      setSplitAsset(t.assetId || ""); setSplitRatio(t.ratio != null ? String(+t.ratio.toFixed(8)) : ""); setSplitNewQty("");
+    } else {
+      setAdjTarget("cash"); setAdjDir("add"); setAdjAmt(""); setAdjAsset("");
+      setSplitAsset(a?.id || ""); setSplitRatio(""); setSplitNewQty("");
+    }
     setDate(toLocalInput(t.date || new Date().toISOString())); setNote(t.note || "");
   }, [open, txn, prefill]);
 
   const p = useMemo(() => summarize(st, editingId), [st.transactions, st.assets, st.prices, editingId]);
   const held = useMemo(() => heldAssets(st, editingId), [st.transactions, st.assets, editingId]);
   const heldQty = (id?: string | null) => (id && p.positions[id] ? p.positions[id].qty : 0);
-  const isCash = type === "DEPOSIT" || type === "WITHDRAW", isTrade = type === "BUY" || type === "SELL";
+  const isCash = type === "DEPOSIT" || type === "WITHDRAW", isTrade = type === "BUY" || type === "SELL", isSplit = type === "SPLIT";
 
   useEffect(() => { if (open && type === "ADJUST" && adjTarget === "asset" && !adjAsset && held[0]) setAdjAsset(held[0].id); }, [open, type, adjTarget, adjAsset, held]);
+  const allAssets = useMemo(() => {
+    const m: Record<string, Asset> = {};
+    held.forEach((a) => (m[a.id] = a));
+    Object.values(st.assets).forEach((a) => (m[a.id] ||= a));
+    return Object.values(m);
+  }, [held, st.assets]);
+  useEffect(() => { if (open && isSplit && !splitAsset && (held[0] || allAssets[0])) setSplitAsset((held[0] || allAssets[0]).id); }, [open, isSplit, splitAsset, held, allAssets]);
+
+  const splitPosAtDate = useMemo(() => {
+    if (!isSplit || !splitAsset) return null;
+    const ms = date ? new Date(date).getTime() : Date.now();
+    const limit = Number.isFinite(ms) ? ms : Date.now();
+    const txns = st.transactions.filter((x) => x.id !== editingId && new Date(x.date).getTime() <= limit);
+    const book = LE.replay(txns) as { pos: Record<string, { qty: number; costBasis: number }> };
+    return book.pos[splitAsset] || { qty: 0, costBasis: 0 };
+  }, [isSplit, splitAsset, date, st.transactions, editingId]);
 
   const pickList = useMemo(() => {
     if (type === "SELL") return held;
@@ -120,6 +144,13 @@ export function InvestTxnModal() {
   const realized = gross - nFee - basisSold;
   const nCash = stripNum(cash) || 0, nAdj = stripNum(adjAmt) || 0;
   const adjA = adjAsset ? st.assets[adjAsset] : null;
+  const splitA = splitAsset ? st.assets[splitAsset] : null;
+  const nSplitRatio = stripNum(splitRatio) || 0;
+  const splitBeforeQty = splitPosAtDate ? splitPosAtDate.qty : 0;
+  const splitBeforeBasis = splitPosAtDate ? splitPosAtDate.costBasis : 0;
+  const splitBeforeAvg = splitBeforeQty > EPS ? splitBeforeBasis / splitBeforeQty : 0;
+  const splitAfterQty = splitBeforeQty * nSplitRatio;
+  const splitAfterAvg = nSplitRatio > 0 && splitBeforeQty > EPS ? splitBeforeAvg / nSplitRatio : 0;
 
   const save = () => {
     const ms = date ? new Date(date).getTime() : Date.now();
@@ -143,6 +174,12 @@ export function InvestTxnModal() {
         if (adjDir === "remove" && amount > heldQty(adjAsset) + EPS) { toast(`Can't remove ${fmtNum(amount)}; you only hold ${fmtNum(heldQty(adjAsset))}`, true); return; }
         out = { type, target: "asset", assetId: adjAsset, qtyDelta: adjDir === "add" ? amount : -amount, date: iso, note: n };
       }
+    } else if (isSplit) {
+      if (!splitAsset || !st.assets[splitAsset]) { toast("Pick an asset for the split", true); return; }
+      const r = stripNum(splitRatio);
+      if (!(r > 0)) { toast("Enter a positive split ratio (e.g. 10 for 10:1, 0.1 for 1:10)", true); return; }
+      if (Math.abs(r - 1) < EPS) { toast("Split ratio of 1 has no effect", true); return; }
+      out = { type: "SPLIT", assetId: splitAsset, ratio: r, date: iso, note: n };
     } else {
       if (!asset) { toast("Search and pick an asset", true); return; }
       const q = stripNum(qty), pr = stripNum(price), f = fee.trim() ? stripNum(fee) : 0;
@@ -174,21 +211,39 @@ export function InvestTxnModal() {
   const cashChip = <Chip label="Available cash"><span className={cx(p.cash < 0 && "neg")}>{fmtUSD(p.cash)}</span></Chip>;
   const holdChip = (a: Asset | null) => a && <Chip label={`You hold · ${a.symbol.toUpperCase()}`}>{fmtNum(heldQty(a.id))}{st.prices[a.id] && <span className="ml-1 text-xs font-normal text-muted">({fmtUSD(heldQty(a.id) * st.prices[a.id].price)})</span>}</Chip>;
 
+  const handleTypeChange = (v: TxType) => {
+    if (v === "SPLIT" && type === "ADJUST" && adjTarget === "asset" && adjAsset) {
+      setSplitAsset(adjAsset);
+      const ms = date ? new Date(date).getTime() : Date.now();
+      const txns = st.transactions.filter((x) => x.id !== editingId && new Date(x.date).getTime() <= (Number.isFinite(ms) ? ms : Date.now()));
+      const book = LE.replay(txns) as { pos: Record<string, { qty: number }> };
+      const preQty = book.pos[adjAsset]?.qty || 0;
+      const delta = (adjDir === "add" ? 1 : -1) * (stripNum(adjAmt) || 0);
+      const targetQty = preQty + delta;
+      if (preQty > EPS && targetQty > EPS && Math.abs(targetQty - preQty) > EPS) {
+        setSplitNewQty(fmtAmtStr(+targetQty.toFixed(8)));
+        setSplitRatio(String(+(targetQty / preQty).toFixed(8)));
+      }
+    }
+    setType(v); setPct(0); setSizeHint("");
+  };
+
   return (
     <Modal open={open} onClose={close} title={editingId ? "Edit transaction" : "New transaction"} icon={<ArrowLeftRight size={16} />}
       footer={<><button className="btn btn-ghost" onClick={close}>Cancel</button><button className="btn btn-primary" onClick={save}>Save transaction</button></>}>
-      <Segmented id="ttype" size="sm" className="w-full" value={type} onChange={(v) => { setType(v); setPct(0); setSizeHint(""); }}
-        options={(["DEPOSIT", "WITHDRAW", "BUY", "SELL", "ADJUST"] as TxType[]).map((v) => ({ value: v, label: v[0] + v.slice(1).toLowerCase() }))} />
+      <Segmented id="ttype" size="sm" className="w-full" value={type} onChange={handleTypeChange}
+        options={(["DEPOSIT", "WITHDRAW", "BUY", "SELL", "ADJUST", "SPLIT"] as TxType[]).map((v) => ({ value: v, label: v[0] + v.slice(1).toLowerCase() }))} />
 
       <div className="mt-4 flex gap-2">
         {isCash && cashChip}
         {type === "BUY" && <>{cashChip}{holdChip(asset)}</>}
         {type === "SELL" && <>{holdChip(asset)}{cashChip}</>}
         {type === "ADJUST" && (adjTarget === "cash" ? cashChip : holdChip(adjA))}
+        {isSplit && splitA && <Chip label={`Held on split date · ${splitA.symbol.toUpperCase()}`}>{fmtNum(splitBeforeQty)}</Chip>}
       </div>
 
       <AnimatePresence mode="wait">
-        <motion.div key={isCash ? "cash" : isTrade ? "trade" : "adj"} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18 }} className="mt-4 space-y-4">
+        <motion.div key={isCash ? "cash" : isTrade ? "trade" : isSplit ? "split" : "adj"} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18 }} className="mt-4 space-y-4">
           {isCash && <>
             <div className="relative">
               <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-xl font-semibold text-muted">$</span>
@@ -238,6 +293,65 @@ export function InvestTxnModal() {
             </div>
             {type === "BUY" && gross + nFee > p.cash + EPS && <Warn>This buy exceeds your available cash ({fmtUSD(p.cash)}). It's allowed, but cash will go negative.</Warn>}
             {type === "SELL" && asset && nQty > heldQty(asset.id) + EPS && <Warn>You only hold {fmtNum(heldQty(asset.id))} {asset.symbol.toUpperCase()}. Selling more than held isn't allowed.</Warn>}
+          </>}
+
+          {isSplit && <>
+            <Field label="Asset">
+              <select className="input" value={splitAsset} onChange={(e) => { setSplitAsset(e.target.value); setSplitNewQty(""); }}>
+                {allAssets.length ? allAssets.map((a) => <option key={a.id} value={a.id}>{a.symbol.toUpperCase()} — {a.name || a.type}</option>) : <option value="">(no tracked assets yet)</option>}
+              </select>
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Split ratio (new per 1 old)" hint="10 for 10:1 split · 0.1 for 1:10 reverse">
+                <AmountInput value={splitRatio} onChange={(v) => {
+                  setSplitRatio(v);
+                  const r = stripNum(v);
+                  if (ok(r) && splitBeforeQty > EPS) setSplitNewQty(fmtAmtStr(+(splitBeforeQty * r).toFixed(8)));
+                  else setSplitNewQty("");
+                }} placeholder="10" />
+              </Field>
+              <Field label="Or new quantity after split" hint="Auto-calculates ratio from date's qty">
+                <AmountInput value={splitNewQty} onChange={(v) => {
+                  setSplitNewQty(v);
+                  const nq = stripNum(v);
+                  if (ok(nq) && splitBeforeQty > EPS) setSplitRatio(String(+(nq / splitBeforeQty).toFixed(8)));
+                }} placeholder={splitBeforeQty > EPS ? fmtAmtStr(+(splitBeforeQty * 10).toFixed(8)) : "—"} disabled={splitBeforeQty <= EPS} />
+              </Field>
+            </div>
+            <div>
+              <span className="field-label">Quick ratios</span>
+              <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-8">
+                {[
+                  { label: "2:1", r: 2 }, { label: "3:1", r: 3 }, { label: "4:1", r: 4 }, { label: "5:1", r: 5 },
+                  { label: "10:1", r: 10 }, { label: "1:2", r: 0.5 }, { label: "1:5", r: 0.2 }, { label: "1:10", r: 0.1 },
+                ].map((p) => (
+                  <button key={p.label} type="button" onClick={() => {
+                    setSplitRatio(String(p.r));
+                    if (splitBeforeQty > EPS) setSplitNewQty(fmtAmtStr(+(splitBeforeQty * p.r).toFixed(8)));
+                  }} className={cx("btn btn-sm !px-1", Math.abs(nSplitRatio - p.r) < 1e-6 && "!bg-amber/15 !text-amber ring-1 ring-amber/30")}>{p.label}</button>
+                ))}
+              </div>
+            </div>
+            <div className="rounded-2xl bg-gradient-to-r from-amber/10 to-violet/10 px-4 py-3 text-sm ring-1 ring-amber/20">
+              {splitA && nSplitRatio > 0 && splitBeforeQty > EPS ? (
+                <>
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <span className="text-muted">Before: <b className="num text-ink">{fmtNum(splitBeforeQty)}</b> {splitA.symbol.toUpperCase()} @ <span className="num">{fmtPrice(splitBeforeAvg)}</span></span>
+                    <span className="text-muted">After: <b className="num text-ink">{fmtNum(splitAfterQty)}</b> {splitA.symbol.toUpperCase()} @ <span className="num">{fmtPrice(splitAfterAvg)}</span></span>
+                  </div>
+                  <div className="mt-1.5 text-xs text-muted">
+                    Cost basis stays <b className="num text-ink">{fmtUSD(splitBeforeBasis)}</b> · no realized P&L · pre-split chart prices are automatically adjusted to match post-split prices.
+                  </div>
+                </>
+              ) : (
+                <div className="text-xs text-muted">
+                  Pick an asset and split ratio (e.g. <b>10</b> for a 10:1 forward split or <b>0.1</b> for a 1:10 reverse split). Pre-split chart values are adjusted automatically so there are no spikes.
+                </div>
+              )}
+            </div>
+            {splitA && splitBeforeQty <= EPS && (
+              <Warn>You held 0 {splitA.symbol.toUpperCase()} on this date. Make sure the date & time is set after your Buy transaction.</Warn>
+            )}
           </>}
 
           {type === "ADJUST" && <>
