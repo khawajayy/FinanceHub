@@ -831,12 +831,42 @@ function rangeStats(ctx, R) {
   };
 }
 
+/**
+ * Scans transactions chronologically and returns asset ADJUST rows that can be
+ * converted into SPLIT transactions (preQty > 0 and postQty > 0).
+ */
+function detectSplitAdjustments(txns) {
+  const book = newBook();
+  const out = [];
+  for (const t of sortChrono(txns || [])) {
+    if (t.type === "ADJUST" && t.target !== "cash" && t.assetId) {
+      const p = book.pos[t.assetId];
+      const preQty = p ? p.qty : 0;
+      const postQty = preQty + (t.qtyDelta || 0);
+      if (preQty > EPS && postQty > EPS && Math.abs(postQty - preQty) > EPS) {
+        out.push({
+          txnId: t.id,
+          assetId: t.assetId,
+          date: t.date,
+          preQty,
+          postQty,
+          qtyDelta: t.qtyDelta,
+          ratio: postQty / preQty,
+          note: t.note || "",
+        });
+      }
+    }
+    applyTxn(book, t);
+  }
+  return out;
+}
+
 const LedgerEngine = {
   EPS, TX_TYPES,
   makeId, safeUrl, isSafeId,
   sanitizeAsset, sanitizeTransaction, sanitizeTransactions, sanitizeAssets, sanitizeFavorites,
   sanitizeSettings, sanitizeGoals, sanitizePrices, sanitizePriceHistory, sanitizeEquityHistory, sanitizeUi,
-  sortChrono, applyTxn, replay, summarize, realizedBySell, computeClosedTradesAndAnalytics,
+  sortChrono, applyTxn, replay, summarize, realizedBySell, computeClosedTradesAndAnalytics, detectSplitAdjustments,
   interpolate, priceAt, valueSeries, valueAt, equitySeries, rangeStats,
 };
 export default LedgerEngine;
